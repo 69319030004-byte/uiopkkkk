@@ -1,0 +1,604 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>POS หน้าร้าน</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="ระบบ POS ขายหน้าร้านภาษาไทย เลือกสินค้าเข้าตะกร้า ส่วนลด VAT 7% รับเงินสด โอน บัตร ทอนเงิน ออกใบเสร็จ จัดการสินค้าและสต็อก สรุปยอดขายรายวัน คล้ายแคชเชียร์ร้านกาแฟหรือร้านโชห่วย">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: แถบบนสำหรับสลับหน้า, หน้าขายแบ่งซ้ายเป็นกริดสินค้า ขวาเป็นบิล (มือถือเรียงต่อกัน) */
+:root{
+  --bg:#eef2f1; --surface:#ffffff; --surface2:#f5f8f7; --line:#d8e0de;
+  --fg:#14201e; --muted:#5d6f6b; --accent:#0b7a66; --accent-fg:#ffffff; --accent-soft:#d9efe9;
+  --warn:#b45309; --warn-soft:#fdecd2; --bad:#b42318; --bad-soft:#fde4e1; --good:#12703a;
+  --font:'IBM Plex Sans Thai','Noto Sans Thai',Tahoma,system-ui,sans-serif;
+  --shadow:0 1px 2px rgba(20,32,30,.06),0 6px 20px rgba(20,32,30,.06);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0e1514; --surface:#16201f; --surface2:#1b2827; --line:#2b3b39;
+  --fg:#e6efed; --muted:#93a8a4; --accent:#3cc3a6; --accent-fg:#06211b; --accent-soft:#17382f;
+  --warn:#f2b45a; --warn-soft:#3a2d14; --bad:#ff8d82; --bad-soft:#3d1c19; --good:#5fd38d;
+  --shadow:0 1px 2px rgba(0,0,0,.4);color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e1514; --surface:#16201f; --surface2:#1b2827; --line:#2b3b39;
+  --fg:#e6efed; --muted:#93a8a4; --accent:#3cc3a6; --accent-fg:#06211b; --accent-soft:#17382f;
+  --warn:#f2b45a; --warn-soft:#3a2d14; --bad:#ff8d82; --bad-soft:#3d1c19; --good:#5fd38d;
+  --shadow:0 1px 2px rgba(0,0,0,.4);color-scheme:dark}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:15px;line-height:1.5;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 24px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+.wrap{max-width:1320px;margin:0 auto}
+
+/* top bar */
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;padding:14px 0}
+.brand{font-weight:700;font-size:1.25rem;letter-spacing:-.01em;margin-right:auto}
+.brand small{display:block;font-weight:400;font-size:.78rem;color:var(--muted)}
+.tabs{display:flex;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:4px;overflow-x:auto;max-width:100%}
+.tabs button{border:0;background:transparent;padding:8px 16px;border-radius:7px;color:var(--muted);font-weight:500;white-space:nowrap}
+.tabs button[aria-selected="true"]{background:var(--accent);color:var(--accent-fg)}
+.clock{color:var(--muted);font-size:.85rem}
+
+/* sell */
+.sell{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:16px;align-items:start}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+.tools{display:flex;flex-direction:column;gap:12px;margin-bottom:14px}
+.search{width:100%;padding:11px 14px;border:1px solid var(--line);border-radius:9px;background:var(--surface2)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 14px;white-space:nowrap;color:var(--muted)}
+.chip[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.prod{display:flex;flex-direction:column;gap:6px;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:12px;min-height:96px;transition:border-color .12s,transform .08s}
+.prod:hover{border-color:var(--accent)}
+.prod:active{transform:scale(.98)}
+.prod .n{font-weight:500;line-height:1.3;overflow-wrap:anywhere}
+.prod .p{margin-top:auto;font-weight:700;color:var(--accent)}
+.prod .s{font-size:.78rem;color:var(--muted)}
+.prod .s.low{color:var(--warn);font-weight:600}
+.prod[disabled]{opacity:.45;cursor:not-allowed}
+.empty{color:var(--muted);padding:28px 8px;text-align:center}
+
+/* cart */
+.cart{position:sticky;top:12px;display:flex;flex-direction:column;gap:12px}
+.cart h2{margin:0;font-size:1.05rem;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cart-actions{display:flex;gap:6px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 12px;font-weight:500}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:600}
+.btn.danger{color:var(--bad);border-color:var(--bad)}
+.btn.sm{padding:4px 9px;font-size:.85rem}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.lines{display:flex;flex-direction:column;max-height:42vh;overflow-y:auto;margin:0 -4px;padding:0 4px}
+.line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:10px 0;border-bottom:1px dashed var(--line)}
+.line .nm{font-weight:500;overflow-wrap:anywhere}
+.line .tot{font-weight:600;text-align:right}
+.line .un{color:var(--muted);font-size:.83rem}
+.qty{display:flex;align-items:center;gap:4px;justify-self:end}
+.qty button{width:30px;height:30px;border-radius:7px;border:1px solid var(--line);background:var(--surface2);font-weight:700;line-height:1}
+.qty span{min-width:28px;text-align:center;font-weight:600}
+.rm{border:0;background:transparent;color:var(--bad);font-size:.8rem;padding:0 4px}
+.disc{display:flex;gap:6px;align-items:center}
+.disc label{color:var(--muted);font-size:.9rem;margin-right:auto}
+.disc input,.disc select,.f input,.f select{padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface2)}
+.disc input{width:90px;text-align:right}
+.sum{display:flex;flex-direction:column;gap:4px;border-top:1px solid var(--line);padding-top:10px}
+.sum div{display:flex;justify-content:space-between;color:var(--muted)}
+.sum .grand{color:var(--fg);font-size:1.7rem;font-weight:700;padding-top:6px}
+.pay{padding:14px;font-size:1.1rem}
+
+/* tables / pages */
+.head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.head h2{margin:0;font-size:1.15rem}
+.tablewrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:560px}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:.8rem;color:var(--muted);font-weight:600;letter-spacing:.02em}
+td.r,th.r{text-align:right}
+.pill{display:inline-block;border-radius:999px;padding:1px 10px;font-size:.78rem;font-weight:600}
+.pill.ok{background:var(--accent-soft);color:var(--accent)}
+.pill.low{background:var(--warn-soft);color:var(--warn)}
+.pill.out{background:var(--bad-soft);color:var(--bad)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.stat .l{color:var(--muted);font-size:.85rem}
+.stat .v{font-size:1.6rem;font-weight:700}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-bottom:16px}
+.bar{display:grid;grid-template-columns:90px minmax(0,1fr) 90px;gap:10px;align-items:center;padding:6px 0}
+.bar i{display:block;height:10px;border-radius:5px;background:var(--accent)}
+.bar .track{background:var(--surface2);border-radius:5px}
+.f{display:grid;gap:12px}
+.f label{display:grid;gap:4px;font-size:.88rem;color:var(--muted)}
+.f input,.f select{width:100%;color:var(--fg)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+
+/* modal */
+.veil{position:fixed;inset:0;background:rgba(6,16,14,.55);display:flex;align-items:flex-start;justify-content:center;padding:max(16px,env(safe-area-inset-top,0px)) 12px 16px;overflow-y:auto;z-index:20}
+.modal{background:var(--surface);border-radius:14px;box-shadow:var(--shadow);width:min(480px,100%);padding:20px;margin-top:4vh;display:flex;flex-direction:column;gap:14px;border:1px solid var(--line)}
+.modal h3{margin:0;font-size:1.1rem}
+.modal .foot{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.methods{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.methods button{padding:12px 6px;border:1px solid var(--line);border-radius:10px;background:var(--surface2);font-weight:600}
+.methods button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.quick{display:flex;flex-wrap:wrap;gap:6px}
+.big{font-size:2rem;font-weight:700}
+.change{background:var(--accent-soft);color:var(--accent);border-radius:10px;padding:10px 14px;display:flex;justify-content:space-between;font-weight:600;font-size:1.15rem}
+.change.short{background:var(--bad-soft);color:var(--bad)}
+pre.rc{margin:0;background:var(--surface2);border:1px dashed var(--line);border-radius:8px;padding:14px;font-family:'IBM Plex Mono',ui-monospace,Menlo,Consolas,'Thonburi',monospace;font-size:.82rem;line-height:1.55;overflow-x:auto;white-space:pre}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:9px 18px;border-radius:999px;font-weight:500;z-index:30;max-width:90vw}
+.note{color:var(--muted);font-size:.85rem}
+
+@media (max-width:900px){
+  .sell{grid-template-columns:minmax(0,1fr)}
+  .cart{position:static}
+  .lines{max-height:none}
+}
+@media (max-width:480px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.row2{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><span id="shopName">ร้านของฉัน</span><small>ระบบขายหน้าร้าน POS</small></div>
+    <nav class="tabs" role="tablist" aria-label="เมนูหลัก">
+      <button role="tab" data-tab="sell" aria-selected="true">ขายสินค้า</button>
+      <button role="tab" data-tab="products" aria-selected="false">สินค้า/สต็อก</button>
+      <button role="tab" data-tab="report" aria-selected="false">สรุปยอดขาย</button>
+      <button role="tab" data-tab="settings" aria-selected="false">ตั้งค่า</button>
+    </nav>
+    <div class="clock num" id="clock"></div>
+  </header>
+
+  <!-- SELL -->
+  <section id="tab-sell" class="sell">
+    <div class="panel">
+      <div class="tools">
+        <input id="q" class="search" type="search" placeholder="ค้นหาชื่อสินค้า หรือสแกนบาร์โค้ด/รหัสแล้วกด Enter" autocomplete="off">
+        <div class="chips" id="cats"></div>
+      </div>
+      <div class="grid" id="grid"></div>
+    </div>
+    <aside class="panel cart">
+      <h2><span>บิลปัจจุบัน <span class="note num" id="billNo"></span></span>
+        <span class="cart-actions">
+          <button class="btn sm" data-act="hold">พักบิล</button>
+          <button class="btn sm" data-act="recall" id="recallBtn">เรียกบิล</button>
+        </span></h2>
+      <div class="lines" id="lines"></div>
+      <div class="disc">
+        <label for="discVal">ส่วนลด</label>
+        <input id="discVal" class="num" type="number" min="0" step="any" inputmode="decimal" value="">
+        <select id="discType" aria-label="ประเภทส่วนลด"><option value="baht">บาท</option><option value="pct">%</option></select>
+      </div>
+      <div class="sum num" id="sum"></div>
+      <button class="btn primary pay" id="payBtn" data-act="pay">รับชำระเงิน</button>
+      <button class="btn danger sm" data-act="clear" id="clearBtn">ล้างบิล</button>
+    </aside>
+  </section>
+
+  <!-- PRODUCTS -->
+  <section id="tab-products" class="panel" hidden>
+    <div class="head"><h2>สินค้าและสต็อก</h2><button class="btn primary" data-act="addProd">+ เพิ่มสินค้า</button></div>
+    <div class="tablewrap"><table><thead><tr><th>สินค้า</th><th>รหัส</th><th>หมวด</th><th class="r">ราคา</th><th class="r">คงเหลือ</th><th></th></tr></thead><tbody id="prodRows"></tbody></table></div>
+  </section>
+
+  <!-- REPORT -->
+  <section id="tab-report" hidden>
+    <div class="head"><h2>สรุปยอดขาย</h2>
+      <span><label for="repDate" class="note">วันที่ </label><input id="repDate" type="date" class="search" style="width:auto;padding:7px 10px"></span></div>
+    <div class="stats num" id="stats"></div>
+    <div class="two">
+      <div class="panel"><h3 style="margin:0 0 8px">แยกตามวิธีชำระ</h3><div id="byMethod"></div></div>
+      <div class="panel"><h3 style="margin:0 0 8px">สินค้าขายดี</h3><div id="topItems"></div></div>
+    </div>
+    <div class="panel">
+      <div class="head"><h3 style="margin:0">รายการบิล</h3><button class="btn sm" data-act="copyCsv">คัดลอกเป็น CSV</button></div>
+      <div class="tablewrap"><table><thead><tr><th>เลขที่บิล</th><th>เวลา</th><th>ชำระโดย</th><th class="r">รายการ</th><th class="r">ยอดรวม</th></tr></thead><tbody id="saleRows"></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="tab-settings" class="panel" hidden style="max-width:560px">
+    <div class="head"><h2>ตั้งค่าร้าน</h2></div>
+    <div class="f">
+      <label>ชื่อร้าน (แสดงบนใบเสร็จ)<input id="setName" type="text"></label>
+      <label>ที่อยู่ / เบอร์โทร<input id="setAddr" type="text" placeholder="เช่น 99 ถ.นิมมานเหมินท์ เชียงใหม่ โทร 053-000-000"></label>
+      <label>เลขประจำตัวผู้เสียภาษี<input id="setTax" type="text" inputmode="numeric"></label>
+      <label>ภาษีมูลค่าเพิ่ม (VAT 7%)
+        <select id="setVat"><option value="none">ไม่คิด VAT</option><option value="inc">ราคาสินค้ารวม VAT แล้ว (แยกแสดงในบิล)</option><option value="exc">ราคาสินค้ายังไม่รวม VAT (บวกเพิ่ม)</option></select></label>
+      <label>ข้อความท้ายใบเสร็จ<input id="setFoot" type="text"></label>
+    </div>
+    <hr style="border:0;border-top:1px solid var(--line);margin:20px 0">
+    <p class="note">ข้อมูลทั้งหมดเก็บไว้ในเบราว์เซอร์เครื่องนี้ ไม่ส่งไปที่อื่น และจะไม่แชร์ข้ามเครื่อง</p>
+    <button class="btn danger" id="resetBtn" data-act="reset">ล้างข้อมูลทั้งหมด</button>
+  </section>
+</div>
+
+<div class="veil" id="veil" hidden><div class="modal" id="modal" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(function(){
+'use strict';
+var $=function(s){return document.querySelector(s)};
+var mem={};
+var store={
+  get:function(k,d){try{var v=localStorage.getItem(k);if(v!==null)return JSON.parse(v)}catch(e){} return k in mem?mem[k]:d},
+  set:function(k,v){mem[k]=v;try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+};
+var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
+var fmt=function(n){return (n||0).toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2})};
+var r2=function(n){return Math.round((n+Number.EPSILON)*100)/100};
+var dayKey=function(t){return new Date(t).toLocaleDateString('sv-SE')};
+var timeStr=function(t){return new Date(t).toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'})};
+var dateTimeStr=function(t){return new Date(t).toLocaleString('th-TH',{dateStyle:'medium',timeStyle:'short'})};
+var uid=function(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)};
+
+var SEED=[
+ {id:'p1',name:'อเมริกาโน่เย็น',sku:'8850001',cat:'เครื่องดื่ม',price:55,stock:null},
+ {id:'p2',name:'ลาเต้ร้อน',sku:'8850002',cat:'เครื่องดื่ม',price:60,stock:null},
+ {id:'p3',name:'ชาไทยเย็น',sku:'8850003',cat:'เครื่องดื่ม',price:45,stock:null},
+ {id:'p4',name:'น้ำดื่ม 600 มล.',sku:'8850004',cat:'เครื่องดื่ม',price:10,stock:48},
+ {id:'p5',name:'น้ำอัดลม กระป๋อง',sku:'8850005',cat:'เครื่องดื่ม',price:15,stock:36},
+ {id:'p6',name:'ข้าวกะเพราหมูสับไข่ดาว',sku:'8850006',cat:'อาหาร',price:65,stock:null},
+ {id:'p7',name:'ข้าวผัดกุ้ง',sku:'8850007',cat:'อาหาร',price:70,stock:null},
+ {id:'p8',name:'แซนด์วิชแฮมชีส',sku:'8850008',cat:'อาหาร',price:39,stock:12},
+ {id:'p9',name:'ครัวซองต์เนยสด',sku:'8850009',cat:'เบเกอรี่',price:48,stock:3},
+ {id:'p10',name:'บราวนี่',sku:'8850010',cat:'เบเกอรี่',price:35,stock:10},
+ {id:'p11',name:'มันฝรั่งทอดกรอบ',sku:'8850011',cat:'ขนม',price:20,stock:24},
+ {id:'p12',name:'ช็อกโกแลตแท่ง',sku:'8850012',cat:'ขนม',price:25,stock:0}
+];
+var DEF_SET={name:'ร้านของฉัน',addr:'',tax:'',vat:'none',foot:'ขอบคุณที่ใช้บริการ'};
+
+var products=store.get('pos.products',null)||SEED.map(function(p){return Object.assign({},p)});
+var sales=store.get('pos.sales',[]);
+var held=store.get('pos.held',[]);
+var settings=Object.assign({},DEF_SET,store.get('pos.settings',{}));
+var cart=[];           // {id, qty}
+var disc={val:0,type:'baht'};
+var cat='ทั้งหมด', query='';
+var pay={method:'cash',received:''};
+
+function save(){store.set('pos.products',products);store.set('pos.sales',sales);store.set('pos.held',held);store.set('pos.settings',settings)}
+function findP(id){return products.filter(function(p){return p.id===id})[0]}
+function toast(msg){var t=$('#toast');t.textContent=msg;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(function(){t.hidden=true},2200)}
+
+/* ---------- totals ---------- */
+function totals(){
+  var sub=0;cart.forEach(function(l){var p=findP(l.id);if(p)sub+=p.price*l.qty});
+  sub=r2(sub);
+  var d=disc.type==='pct'?sub*Math.min(disc.val,100)/100:disc.val;
+  d=r2(Math.max(0,Math.min(d,sub)));
+  var after=r2(sub-d),vat=0,total=after;
+  if(settings.vat==='inc'){vat=r2(after*7/107)}
+  else if(settings.vat==='exc'){vat=r2(after*0.07);total=r2(after+vat)}
+  return{sub:sub,disc:d,after:after,vat:vat,total:total,count:cart.reduce(function(a,l){return a+l.qty},0)};
+}
+function nextBillNo(){
+  var today=dayKey(Date.now());
+  var n=sales.filter(function(s){return dayKey(s.time)===today}).length+1;
+  return today.replace(/-/g,'').slice(2)+'-'+String(n).padStart(4,'0');
+}
+
+/* ---------- sell ---------- */
+function cats(){var s=['ทั้งหมด'];products.forEach(function(p){if(p.cat&&s.indexOf(p.cat)<0)s.push(p.cat)});return s}
+function renderCats(){
+  $('#cats').innerHTML=cats().map(function(c){return '<button class="chip" data-cat="'+esc(c)+'" aria-pressed="'+(c===cat)+'">'+esc(c)+'</button>'}).join('');
+}
+function inCart(id){var l=cart.filter(function(x){return x.id===id})[0];return l?l.qty:0}
+function renderGrid(){
+  var q=query.trim().toLowerCase();
+  var list=products.filter(function(p){
+    return (cat==='ทั้งหมด'||p.cat===cat)&&(!q||p.name.toLowerCase().indexOf(q)>=0||(p.sku||'').toLowerCase().indexOf(q)>=0);
+  });
+  $('#grid').innerHTML=list.length?list.map(function(p){
+    var left=p.stock==null?null:p.stock-inCart(p.id);
+    var out=left!=null&&left<=0;
+    var s=p.stock==null?'':'<span class="s'+(left!=null&&left<=5?' low':'')+'">'+(out?'หมด':'เหลือ '+left)+'</span>';
+    return '<button class="prod" data-add="'+p.id+'"'+(out?' disabled':'')+'><span class="n">'+esc(p.name)+'</span>'+s+'<span class="p num">฿'+fmt(p.price)+'</span></button>';
+  }).join(''):'<div class="empty" style="grid-column:1/-1">ไม่พบสินค้าที่ค้นหา</div>';
+}
+function addToCart(id){
+  var p=findP(id);if(!p)return;
+  var l=cart.filter(function(x){return x.id===id})[0];
+  var cur=l?l.qty:0;
+  if(p.stock!=null&&cur+1>p.stock){toast('สต็อกไม่พอ เหลือ '+p.stock+' ชิ้น');return}
+  if(l)l.qty++;else cart.push({id:id,qty:1});
+  renderCart();renderGrid();
+}
+function renderCart(){
+  var t=totals();
+  $('#billNo').textContent='#'+nextBillNo();
+  $('#lines').innerHTML=cart.length?cart.map(function(l){
+    var p=findP(l.id);if(!p)return '';
+    return '<div class="line"><div class="nm">'+esc(p.name)+'</div><div class="tot num">'+fmt(p.price*l.qty)+'</div>'+
+      '<div class="un num">฿'+fmt(p.price)+' <button class="rm" data-rm="'+l.id+'">ลบ</button></div>'+
+      '<div class="qty"><button data-dec="'+l.id+'" aria-label="ลดจำนวน">−</button><span class="num">'+l.qty+'</span><button data-inc="'+l.id+'" aria-label="เพิ่มจำนวน">+</button></div></div>';
+  }).join(''):'<div class="empty">ยังไม่มีสินค้าในบิล<br>แตะสินค้าทางซ้ายเพื่อเพิ่ม</div>';
+  var vatLabel=settings.vat==='inc'?'VAT 7% (รวมในราคาแล้ว)':settings.vat==='exc'?'VAT 7%':'';
+  $('#sum').innerHTML=
+    '<div><span>รวม '+t.count+' ชิ้น</span><span>'+fmt(t.sub)+'</span></div>'+
+    (t.disc?'<div><span>ส่วนลด</span><span>−'+fmt(t.disc)+'</span></div>':'')+
+    (settings.vat!=='none'?'<div><span>'+vatLabel+'</span><span>'+fmt(t.vat)+'</span></div>':'')+
+    '<div class="grand"><span>ยอดสุทธิ</span><span>฿'+fmt(t.total)+'</span></div>';
+  $('#payBtn').disabled=!cart.length;
+  $('#clearBtn').disabled=!cart.length;
+  $('#recallBtn').textContent='เรียกบิล'+(held.length?' ('+held.length+')':'');
+}
+
+/* ---------- modal ---------- */
+function openModal(html){$('#modal').innerHTML=html;$('#veil').hidden=false;var f=$('#modal input,#modal button');if(f&&!f.matches('[data-noautofocus]'))try{f.focus()}catch(e){}}
+function closeModal(){$('#veil').hidden=true;$('#modal').innerHTML=''}
+
+function openPay(){
+  var t=totals();if(!cart.length)return;
+  pay={method:'cash',received:''};
+  var quick=[20,50,100,500,1000].filter(function(v){return v>=1});
+  openModal(
+    '<h3>รับชำระเงิน</h3>'+
+    '<div><div class="note">ยอดที่ต้องชำระ</div><div class="big num">฿'+fmt(t.total)+'</div></div>'+
+    '<div class="methods" id="methods"><button data-method="cash" aria-pressed="true">เงินสด</button><button data-method="transfer" aria-pressed="false">โอน / พร้อมเพย์</button><button data-method="card" aria-pressed="false">บัตร</button></div>'+
+    '<div id="cashBox" class="f"><label>รับเงินมา (บาท)<input id="recv" class="num" type="number" min="0" step="any" inputmode="decimal"></label>'+
+    '<div class="quick"><button class="btn sm" data-quick="exact">พอดี</button>'+quick.map(function(v){return '<button class="btn sm" data-quick="'+v+'">+'+v+'</button>'}).join('')+'<button class="btn sm" data-quick="clear">ล้าง</button></div>'+
+    '<div class="change num" id="change"><span>ทอน</span><span>—</span></div></div>'+
+    '<div class="foot"><button class="btn" data-act="closeModal">ยกเลิก</button><button class="btn primary" id="confirmPay" data-act="confirmPay" disabled>ยืนยันการชำระเงิน</button></div>'
+  );
+  $('#recv').focus();
+}
+function updateChange(){
+  var t=totals();
+  var cashLike=pay.method==='cash';
+  $('#cashBox').hidden=!cashLike;
+  var rec=parseFloat(pay.received)||0;
+  var ch=$('#change');
+  if(cashLike){
+    if(rec>=t.total){ch.className='change num';ch.innerHTML='<span>ทอน</span><span>฿'+fmt(r2(rec-t.total))+'</span>'}
+    else{ch.className='change short num';ch.innerHTML='<span>ยังขาด</span><span>฿'+fmt(r2(t.total-rec))+'</span>'}
+  }
+  $('#confirmPay').disabled=cashLike&&rec<t.total;
+}
+function confirmPay(){
+  var t=totals();if(!cart.length)return;
+  var rec=pay.method==='cash'?(parseFloat(pay.received)||0):t.total;
+  if(rec<t.total)return;
+  var items=cart.map(function(l){var p=findP(l.id);return{id:p.id,name:p.name,price:p.price,qty:l.qty}});
+  var sale={no:nextBillNo(),time:Date.now(),items:items,sub:t.sub,disc:t.disc,vat:t.vat,vatMode:settings.vat,total:t.total,method:pay.method,received:rec,change:r2(rec-t.total)};
+  sales.push(sale);
+  cart.forEach(function(l){var p=findP(l.id);if(p&&p.stock!=null)p.stock=Math.max(0,p.stock-l.qty)});
+  cart=[];disc={val:0,type:'baht'};$('#discVal').value='';$('#discType').value='baht';
+  save();renderCart();renderGrid();renderCats();
+  showReceipt(sale,true);
+}
+
+/* ---------- receipt ---------- */
+var METHOD={cash:'เงินสด',transfer:'โอน/พร้อมเพย์',card:'บัตร'};
+function pad(a,b,w){a=String(a);b=String(b);var sp=Math.max(1,w-a.length-b.length);return a+new Array(sp+1).join(' ')+b}
+function receiptText(s){
+  var W=34,L=[],line=new Array(W+1).join('-');
+  L.push(settings.name);
+  if(settings.addr)L.push(settings.addr);
+  if(settings.tax)L.push('เลขประจำตัวผู้เสียภาษี '+settings.tax);
+  L.push(settings.vat!=='none'||s.vatMode!=='none'?'ใบเสร็จรับเงิน/ใบกำกับภาษีอย่างย่อ':'ใบเสร็จรับเงิน');
+  L.push(line);
+  L.push('เลขที่ '+s.no);
+  L.push(dateTimeStr(s.time));
+  L.push(line);
+  s.items.forEach(function(i){
+    L.push(i.name);
+    L.push(pad('  '+i.qty+' x '+fmt(i.price),fmt(i.price*i.qty),W));
+  });
+  L.push(line);
+  L.push(pad('รวม',fmt(s.sub),W));
+  if(s.disc)L.push(pad('ส่วนลด','-'+fmt(s.disc),W));
+  if(s.vatMode==='inc')L.push(pad('VAT 7% (รวมในราคา)',fmt(s.vat),W));
+  if(s.vatMode==='exc')L.push(pad('VAT 7%',fmt(s.vat),W));
+  L.push(pad('ยอดสุทธิ',fmt(s.total),W));
+  L.push(pad('ชำระโดย',METHOD[s.method],W));
+  if(s.method==='cash'){L.push(pad('รับเงิน',fmt(s.received),W));L.push(pad('เงินทอน',fmt(s.change),W))}
+  L.push(line);
+  if(settings.foot)L.push(settings.foot);
+  return L.join('\n');
+}
+function showReceipt(s,fresh){
+  openModal('<h3>'+(fresh?'ชำระเงินเรียบร้อย':'ใบเสร็จ '+esc(s.no))+'</h3>'+
+    (fresh&&s.method==='cash'?'<div class="change num"><span>เงินทอน</span><span>฿'+fmt(s.change)+'</span></div>':'')+
+    '<pre class="rc" id="rcText">'+esc(receiptText(s))+'</pre>'+
+    '<div class="foot"><button class="btn" data-act="copyReceipt">คัดลอกใบเสร็จ</button><button class="btn primary" data-act="closeModal">'+(fresh?'ขายบิลต่อไป':'ปิด')+'</button></div>');
+}
+function copyText(txt,okMsg){
+  function fallback(){
+    var ta=document.createElement('textarea');ta.value=txt;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();
+    var ok=false;try{ok=document.execCommand('copy')}catch(e){} document.body.removeChild(ta);
+    toast(ok?okMsg:'คัดลอกไม่ได้ ให้เลือกข้อความแล้วคัดลอกเอง');
+  }
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(function(){toast(okMsg)},fallback)}else fallback();
+}
+
+/* ---------- hold / recall ---------- */
+function holdBill(){
+  if(!cart.length){toast('ยังไม่มีสินค้าในบิล');return}
+  held.push({id:uid(),time:Date.now(),cart:cart.slice(),disc:Object.assign({},disc)});
+  cart=[];disc={val:0,type:'baht'};$('#discVal').value='';
+  save();renderCart();renderGrid();toast('พักบิลไว้แล้ว');
+}
+function openRecall(){
+  if(!held.length){toast('ไม่มีบิลที่พักไว้');return}
+  openModal('<h3>บิลที่พักไว้</h3><div>'+held.map(function(h){
+    var n=h.cart.reduce(function(a,l){return a+l.qty},0);
+    var names=h.cart.map(function(l){var p=findP(l.id);return p?p.name:''}).filter(Boolean).slice(0,3).join(', ');
+    return '<div class="line"><div class="nm">'+timeStr(h.time)+' · '+n+' ชิ้น</div><div class="tot"><button class="btn sm primary" data-recall="'+h.id+'">เรียกคืน</button></div><div class="un">'+esc(names)+'</div><div style="justify-self:end"><button class="rm" data-delheld="'+h.id+'">ลบ</button></div></div>';
+  }).join('')+'</div><div class="foot"><button class="btn" data-act="closeModal">ปิด</button></div>');
+}
+function recall(id){
+  var i=held.map(function(h){return h.id}).indexOf(id);if(i<0)return;
+  if(cart.length){held.push({id:uid(),time:Date.now(),cart:cart.slice(),disc:Object.assign({},disc)})}
+  var h=held.splice(i,1)[0];
+  cart=h.cart;disc=h.disc;$('#discVal').value=disc.val||'';$('#discType').value=disc.type;
+  save();closeModal();renderCart();renderGrid();
+}
+
+/* ---------- products ---------- */
+function stockPill(p){
+  if(p.stock==null)return '<span class="pill ok">ไม่จำกัด</span>';
+  if(p.stock<=0)return '<span class="pill out">หมด</span>';
+  if(p.stock<=5)return '<span class="pill low num">'+p.stock+'</span>';
+  return '<span class="pill ok num">'+p.stock+'</span>';
+}
+function renderProducts(){
+  $('#prodRows').innerHTML=products.length?products.map(function(p){
+    return '<tr><td>'+esc(p.name)+'</td><td class="num">'+esc(p.sku||'-')+'</td><td>'+esc(p.cat||'-')+'</td><td class="r num">'+fmt(p.price)+'</td><td class="r">'+stockPill(p)+'</td>'+
+      '<td class="r"><button class="btn sm" data-edit="'+p.id+'">แก้ไข</button> <button class="btn sm danger" data-del="'+p.id+'">ลบ</button></td></tr>';
+  }).join(''):'<tr><td colspan="6" class="empty">ยังไม่มีสินค้า กด “เพิ่มสินค้า” เพื่อเริ่มต้น</td></tr>';
+}
+function openProdForm(id){
+  var p=id?findP(id):{name:'',sku:'',cat:'',price:'',stock:null};
+  openModal('<h3>'+(id?'แก้ไขสินค้า':'เพิ่มสินค้า')+'</h3><div class="f">'+
+    '<label>ชื่อสินค้า<input id="fName" type="text" value="'+esc(p.name)+'"></label>'+
+    '<div class="row2"><label>ราคาขาย (บาท)<input id="fPrice" class="num" type="number" min="0" step="any" inputmode="decimal" value="'+esc(p.price)+'"></label>'+
+    '<label>จำนวนในสต็อก<input id="fStock" class="num" type="number" min="0" step="1" inputmode="numeric" placeholder="เว้นว่าง = ไม่จำกัด" value="'+(p.stock==null?'':p.stock)+'"></label></div>'+
+    '<div class="row2"><label>หมวดหมู่<input id="fCat" type="text" list="catlist" value="'+esc(p.cat)+'"><datalist id="catlist">'+cats().slice(1).map(function(c){return '<option value="'+esc(c)+'">'}).join('')+'</datalist></label>'+
+    '<label>รหัส / บาร์โค้ด<input id="fSku" type="text" value="'+esc(p.sku)+'"></label></div>'+
+    '<div id="fErr" class="note" style="color:var(--bad)"></div></div>'+
+    '<div class="foot"><button class="btn" data-act="closeModal">ยกเลิก</button><button class="btn primary" data-saveprod="'+(id||'')+'">บันทึก</button></div>');
+}
+function saveProd(id){
+  var name=$('#fName').value.trim(),price=parseFloat($('#fPrice').value),st=$('#fStock').value.trim();
+  if(!name){$('#fErr').textContent='กรุณาใส่ชื่อสินค้า';return}
+  if(!(price>=0)){$('#fErr').textContent='กรุณาใส่ราคาให้ถูกต้อง';return}
+  var data={name:name,price:r2(price),cat:$('#fCat').value.trim()||'ทั่วไป',sku:$('#fSku').value.trim(),stock:st===''?null:Math.max(0,parseInt(st,10)||0)};
+  if(id){Object.assign(findP(id),data)}else{data.id='p'+uid();products.push(data)}
+  save();closeModal();renderProducts();renderCats();renderGrid();toast('บันทึกสินค้าแล้ว');
+}
+
+/* ---------- report ---------- */
+function salesOf(day){return sales.filter(function(s){return dayKey(s.time)===day})}
+function renderReport(){
+  var day=$('#repDate').value||dayKey(Date.now());
+  var list=salesOf(day),total=0,vat=0,byM={},items={};
+  list.forEach(function(s){
+    total+=s.total;vat+=s.vat||0;byM[s.method]=(byM[s.method]||0)+s.total;
+    s.items.forEach(function(i){var o=items[i.name]||(items[i.name]={q:0,amt:0});o.q+=i.qty;o.amt+=i.qty*i.price});
+  });
+  $('#stats').innerHTML=
+    '<div class="stat"><div class="l">ยอดขายรวม</div><div class="v">฿'+fmt(total)+'</div></div>'+
+    '<div class="stat"><div class="l">จำนวนบิล</div><div class="v">'+list.length+'</div></div>'+
+    '<div class="stat"><div class="l">เฉลี่ยต่อบิล</div><div class="v">฿'+fmt(list.length?total/list.length:0)+'</div></div>'+
+    '<div class="stat"><div class="l">VAT 7%</div><div class="v">฿'+fmt(vat)+'</div></div>';
+  var mk=Object.keys(METHOD);
+  $('#byMethod').innerHTML=list.length?mk.map(function(k){
+    var v=byM[k]||0,pc=total?v/total*100:0;
+    return '<div class="bar num"><span>'+METHOD[k]+'</span><span class="track"><i style="width:'+pc.toFixed(1)+'%"></i></span><span style="text-align:right">'+fmt(v)+'</span></div>';
+  }).join(''):'<div class="empty">ยังไม่มีการขายในวันนี้</div>';
+  var top=Object.keys(items).map(function(n){return{n:n,q:items[n].q,a:items[n].amt}}).sort(function(a,b){return b.q-a.q}).slice(0,6);
+  var mx=top.length?top[0].q:1;
+  $('#topItems').innerHTML=top.length?top.map(function(t){
+    return '<div class="bar num" style="grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 60px"><span style="overflow-wrap:anywhere">'+esc(t.n)+'</span><span class="track"><i style="width:'+(t.q/mx*100).toFixed(1)+'%"></i></span><span style="text-align:right">'+t.q+' ชิ้น</span></div>';
+  }).join(''):'<div class="empty">ยังไม่มีข้อมูล</div>';
+  $('#saleRows').innerHTML=list.length?list.slice().reverse().map(function(s){
+    return '<tr><td class="num"><button class="btn sm" data-view="'+s.no+'">'+esc(s.no)+'</button></td><td class="num">'+timeStr(s.time)+'</td><td>'+METHOD[s.method]+'</td><td class="r num">'+s.items.reduce(function(a,i){return a+i.qty},0)+'</td><td class="r num">'+fmt(s.total)+'</td></tr>';
+  }).join(''):'<tr><td colspan="5" class="empty">ไม่มีบิลในวันที่เลือก</td></tr>';
+}
+function csv(){
+  var day=$('#repDate').value||dayKey(Date.now());
+  var rows=[['เลขที่บิล','วันที่เวลา','ชำระโดย','ยอดก่อนลด','ส่วนลด','VAT','ยอดสุทธิ']];
+  salesOf(day).forEach(function(s){rows.push([s.no,new Date(s.time).toISOString(),METHOD[s.method],s.sub,s.disc,s.vat,s.total])});
+  return rows.map(function(r){return r.map(function(c){return '"'+String(c).replace(/"/g,'""')+'"'}).join(',')}).join('\n');
+}
+
+/* ---------- settings ---------- */
+function loadSettings(){
+  $('#setName').value=settings.name;$('#setAddr').value=settings.addr;$('#setTax').value=settings.tax;$('#setVat').value=settings.vat;$('#setFoot').value=settings.foot;
+  $('#shopName').textContent=settings.name||'ร้านของฉัน';
+}
+function bindSetting(id,key){
+  $(id).addEventListener('input',function(e){settings[key]=e.target.value;save();$('#shopName').textContent=settings.name||'ร้านของฉัน';renderCart()});
+}
+
+/* ---------- tabs ---------- */
+function showTab(name){
+  ['sell','products','report','settings'].forEach(function(t){$('#tab-'+t).hidden=t!==name});
+  document.querySelectorAll('.tabs button').forEach(function(b){b.setAttribute('aria-selected',String(b.dataset.tab===name))});
+  if(name==='products')renderProducts();
+  if(name==='report')renderReport();
+  if(name==='sell'){renderCart();renderGrid()}
+  if(name==='settings')loadSettings();
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click',function(e){
+  var t=e.target.closest('button');if(!t)return;
+  var d=t.dataset;
+  if(d.tab)return showTab(d.tab);
+  if(d.cat){cat=d.cat;renderCats();renderGrid();return}
+  if(d.add)return addToCart(d.add);
+  if(d.inc)return addToCart(d.inc);
+  if(d.dec){var l=cart.filter(function(x){return x.id===d.dec})[0];if(l){l.qty--;if(l.qty<=0)cart=cart.filter(function(x){return x!==l})}renderCart();renderGrid();return}
+  if(d.rm){cart=cart.filter(function(x){return x.id!==d.rm});renderCart();renderGrid();return}
+  if(d.method){pay.method=d.method;document.querySelectorAll('#methods button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.method===pay.method))});updateChange();return}
+  if(d.quick){
+    var tt=totals();
+    if(d.quick==='exact')pay.received=String(tt.total);
+    else if(d.quick==='clear')pay.received='';
+    else pay.received=String((parseFloat(pay.received)||0)+parseFloat(d.quick));
+    $('#recv').value=pay.received;updateChange();return;
+  }
+  if(d.recall)return recall(d.recall);
+  if(d.delheld){held=held.filter(function(h){return h.id!==d.delheld});save();renderCart();held.length?openRecall():closeModal();return}
+  if(d.edit)return openProdForm(d.edit);
+  if(d.saveprod!==undefined)return saveProd(d.saveprod);
+  if(d.del){
+    var p=findP(d.del);
+    openModal('<h3>ลบสินค้า</h3><p>ต้องการลบ “'+esc(p.name)+'” ออกจากรายการหรือไม่? ประวัติการขายเดิมจะไม่ถูกลบ</p><div class="foot"><button class="btn" data-act="closeModal">ยกเลิก</button><button class="btn danger" data-confirmdel="'+p.id+'">ลบสินค้า</button></div>');return;
+  }
+  if(d.confirmdel){products=products.filter(function(x){return x.id!==d.confirmdel});cart=cart.filter(function(x){return x.id!==d.confirmdel});save();closeModal();renderProducts();renderCats();renderGrid();renderCart();return}
+  if(d.view){var s=sales.filter(function(x){return x.no===d.view})[0];if(s)showReceipt(s,false);return}
+  switch(d.act){
+    case 'pay':return openPay();
+    case 'confirmPay':return confirmPay();
+    case 'closeModal':return closeModal();
+    case 'hold':return holdBill();
+    case 'recall':return openRecall();
+    case 'clear':cart=[];disc={val:0,type:'baht'};$('#discVal').value='';renderCart();renderGrid();return;
+    case 'addProd':return openProdForm('');
+    case 'copyReceipt':return copyText($('#rcText').textContent,'คัดลอกใบเสร็จแล้ว');
+    case 'copyCsv':return copyText(csv(),'คัดลอก CSV แล้ว วางลงใน Excel ได้เลย');
+    case 'reset':
+      openModal('<h3>ล้างข้อมูลทั้งหมด</h3><p>สินค้า ประวัติการขาย และบิลที่พักไว้จะถูกลบ และกู้คืนไม่ได้</p><div class="foot"><button class="btn" data-act="closeModal">ยกเลิก</button><button class="btn danger" data-act="reallyReset">ลบทั้งหมด</button></div>');return;
+    case 'reallyReset':
+      products=SEED.map(function(p){return Object.assign({},p)});sales=[];held=[];cart=[];settings=Object.assign({},DEF_SET);save();closeModal();loadSettings();renderCats();renderGrid();renderCart();toast('ล้างข้อมูลแล้ว');return;
+  }
+});
+$('#veil').addEventListener('mousedown',function(e){if(e.target.id==='veil')closeModal()});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('#veil').hidden)closeModal()});
+document.addEventListener('input',function(e){
+  var id=e.target.id;
+  if(id==='q'){query=e.target.value;renderGrid()}
+  else if(id==='discVal'){disc.val=Math.max(0,parseFloat(e.target.value)||0);renderCart()}
+  else if(id==='discType'){disc.type=e.target.value;renderCart()}
+  else if(id==='recv'){pay.received=e.target.value;updateChange()}
+  else if(id==='repDate'){renderReport()}
+});
+$('#discType').addEventListener('change',function(e){disc.type=e.target.value;renderCart()});
+document.addEventListener('keydown',function(e){
+  if(e.key!=='Enter')return;
+  if(e.target.id==='q'){
+    var v=e.target.value.trim().toLowerCase();if(!v)return;
+    var exact=products.filter(function(p){return (p.sku||'').toLowerCase()===v})[0];
+    var hits=products.filter(function(p){return p.name.toLowerCase().indexOf(v)>=0});
+    var pick=exact||(hits.length===1?hits[0]:null);
+    if(pick){addToCart(pick.id);e.target.value='';query='';renderGrid()}else toast(hits.length?'พบหลายรายการ เลือกจากรายการด้านล่าง':'ไม่พบสินค้า');
+  }else if(e.target.id==='recv'&&!$('#confirmPay').disabled){confirmPay()}
+});
+$('#setVat').addEventListener('change',function(e){settings.vat=e.target.value;save();renderCart()});
+bindSetting('#setName','name');bindSetting('#setAddr','addr');bindSetting('#setTax','tax');bindSetting('#setFoot','foot');
+
+function tick(){$('#clock').textContent=new Date().toLocaleString('th-TH',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}
+tick();setInterval(tick,30000);
+$('#repDate').value=dayKey(Date.now());
+loadSettings();renderCats();renderGrid();renderCart();
+})();
+</script>
+
+</body></html>
